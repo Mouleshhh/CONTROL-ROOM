@@ -1,0 +1,22 @@
+# CONTROL ROOM — Workspace & Engineering Rules
+
+## 1. Strict Root Directory Boundary
+- All project files, folders, virtual environments (`.venv`), configuration files, caches, logs, and rules MUST reside strictly inside `C:\GAMES\CONTROL ROOM`.
+- Do NOT create, modify, or delete any files outside `C:\GAMES\CONTROL ROOM`.
+
+## 2. Resource & Performance Budget
+- Target idle memory footprint: **< 25–30 MB RSS** at idle while running in the Windows 11 system tray.
+- Keep dependencies minimal; do NOT introduce Electron, WebView, heavy GUI frameworks, or background telemetry agents.
+- Avoid unnecessary subprocess spawns; prefer in-process APIs (`psutil`, `pynvml`) and always pass `CREATE_NO_WINDOW` when invoking Windows CLI tools.
+- Use adaptive polling intervals (faster on AC, slower on battery).
+
+## 3. Hardware Safety (Phase 1 = Read-Only EC)
+- Target hardware: **MSI Sword 15 A12V (Chassis: MS-1585, RTX 4060 Laptop 8GB, Battery: BTY-M492)**.
+- Do NOT install kernel drivers (`WinRing0`, `InpOutx64`, or similar) in Phase 1.
+- Do NOT perform raw Embedded Controller (EC) byte writes in Phase 1.
+- Keep `src/ec/adapter.py` stubbed with `--dry-run` enabled by default and `MS-1585` baseboard identity verification.
+
+## 4. Privacy & Reliability
+- Zero external network calls, zero analytics, zero telemetry upload.
+- Fail gracefully on missing sensors (e.g., `cpu_temp_c` returns `None` cleanly if unavailable without elevated drivers).
+- All modules must use type hints, concise docstrings, and clean exception handling.

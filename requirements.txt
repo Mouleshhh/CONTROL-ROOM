@@ -1,0 +1,6 @@
+psutil
+pystray
+Pillow
+winotify
+nvidia-ml-py
+pytest

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="obsidianBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22201C"/>
+      <stop offset="100%" stop-color="#11100E"/>
+    </linearGradient>
+    <linearGradient id="goldFrame" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E8C97B"/>
+      <stop offset="50%" stop-color="#D4AF5A"/>
+      <stop offset="100%" stop-color="#7A6533"/>
+    </linearGradient>
+  </defs>
+  <!-- Matte obsidian hexagon shield -->
+  <polygon points="128,10 232,70 232,186 128,246 24,186 24,70" fill="url(#obsidianBg)" stroke="#3A3426" stroke-width="6" stroke-linejoin="round"/>
+  <!-- Hairline Kintsugi gold inner frame -->
+  <polygon points="128,26 218,78 218,178 128,230 38,178 38,78" fill="#141413" stroke="url(#goldFrame)" stroke-width="6.5" stroke-linejoin="round"/>
+  <!-- Subtle kintsugi gold crack accent -->
+  <path d="M 52 170 L 82 148 L 106 158 M 156 88 L 180 76 L 204 92" fill="none" stroke="#D4AF5A" stroke-width="2.5" stroke-linecap="round" opacity="0.55"/>
+  <!-- Delicate circular reticle -->
+  <circle cx="128" cy="128" r="66" fill="none" stroke="#2F2A20" stroke-width="4"/>
+  <path d="M 80 80 A 68 68 0 0 1 176 80" fill="none" stroke="#E8C97B" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 176 176 A 68 68 0 0 1 80 176" fill="none" stroke="#A68740" stroke-width="4" stroke-linecap="round"/>
+  <!-- Editorial geometric CR monogram -->
+  <path d="M 118 102 H 94 L 84 112 V 144 L 94 154 H 118" fill="none" stroke="#F3EFE6" stroke-width="11" stroke-linecap="square" stroke-linejoin="miter"/>
+  <path d="M 137 154 V 102 H 165 L 174 111 V 122 L 165 131 H 137 M 154 131 L 174 154" fill="none" stroke="#D4AF5A" stroke-width="11" stroke-linecap="square" stroke-linejoin="miter"/>
+  <!-- Top & bottom diamond ticks -->
+  <rect x="122" y="38" width="12" height="6" rx="1" fill="#E8C97B"/>
+  <rect x="122" y="212" width="12" height="6" rx="1" fill="#8C7338"/>
+</svg>

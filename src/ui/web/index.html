@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CONTROL ROOM — MS-1585</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Full-bleed adaptive background layers -->
+  <div class="bg-stage" aria-hidden="true">
+    <img id="hero-bg" class="hero-bg" alt="" />
+    <div id="bg-scrim" class="bg-scrim"></div>
+    <div id="focus-backdrop" class="focus-backdrop"></div>
+    <div class="bg-vignette"></div>
+  </div>
+
+  <!-- Main application shell -->
+  <div class="app-shell">
+    <!-- Top frosted navigation bar -->
+    <header class="topbar glass">
+      <div class="brand">
+        <img id="brand-logo" class="brand-logo" alt="CR" />
+        <div class="brand-text">
+          <div class="brand-title">CONTROL ROOM</div>
+          <div id="board-badge" class="brand-sub">MSI SWORD 15 · MS-1585</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Primary">
+        <button class="nav-tab active" data-tab="dashboard" id="tab-dashboard">
+          <svg viewBox="0 0 24 24" class="icon-sm"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-tab" data-tab="logs" id="tab-logs">
+          <svg viewBox="0 0 24 24" class="icon-sm"><path d="M4 5h16v2H4V5zm0 6h16v2H4v-2zm0 6h10v2H4v-2z"/></svg>
+          <span>Live Logs</span>
+        </button>
+        <div id="nav-indicator" class="nav-indicator"></div>
+      </nav>
+
+      <div class="top-actions">
+        <span id="mode-pill" class="pill pill-warn">
+          <span class="dot"></span>
+          <span id="mode-pill-text">READ-ONLY</span>
+        </span>
+        <button id="btn-admin" class="btn btn-accent-ghost hidden" title="Relaunch with Administrator rights to enable EC writes">
+          <svg viewBox="0 0 24 24" class="icon-sm"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v9.8z"/></svg>
+          <span>Enable Admin</span>
+        </button>
+        <span id="power-pill" class="pill pill-ok">
+          <span class="dot"></span>
+          <span id="power-pill-text">AC</span>
+        </span>
+        <button id="btn-snooze" class="btn-icon" title="Snooze alerts for 15 minutes">
+          <svg viewBox="0 0 24 24" class="icon-sm"><path d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 002 2zm6-6V11c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 00-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+        </button>
+        <button id="btn-toast" class="btn-icon" title="Send test thermal notification">
+          <svg viewBox="0 0 24 24" class="icon-sm"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>
+        </button>
+        <button id="btn-artwork" class="btn btn-subtle" title="Choose a custom full-screen background image">
+          <svg viewBox="0 0 24 24" class="icon-sm"><path d="M21 19V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+          <span>Change Art</span>
+        </button>
+        <button id="btn-tray" class="btn-icon" title="Minimize to system tray">
+          <svg viewBox="0 0 24 24" class="icon-sm"><path d="M19 13H5v-2h14v2z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main scrollable viewport -->
+    <main class="viewport">
+      <!-- DASHBOARD VIEW -->
+      <section id="view-dashboard" class="view active">
+        <!-- Minimal floating hero readout strip -->
+        <div class="hero-caption">
+          <div class="hero-eyebrow">SYSTEM OVERVIEW · ADAPTIVE GLASS ENGINE</div>
+          <div class="hero-headline-row">
+            <h1 class="hero-headline">Command Deck</h1>
+            <div id="hero-accent-chip" class="accent-chip">
+              <span class="accent-swatch"></span>
+              <span id="accent-hex">#E63946</span>
+            </div>
+          </div>
+          <p id="hero-sub" class="hero-sub">RTX 4060 Laptop · BTY-M492 · Standalone MS-1585 telemetry</p>
+        </div>
+
+        <!-- 4-Column Telemetry Glass Strip -->
+        <div class="telemetry-grid">
+          <!-- GPU Card -->
+          <article class="glass card focusable metric-card" id="card-gpu">
+            <div class="card-head">
+              <div class="card-label">
+                <svg viewBox="0 0 24 24" class="icon-metric"><path d="M4 6h16a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2zm3 3a3 3 0 100 6 3 3 0 000-6zm10 0a3 3 0 100 6 3 3 0 000-6z"/></svg>
+                <span>GPU · RTX 4060</span>
+              </div>
+              <span id="gpu-badge" class="badge badge-nominal">NOMINAL</span>
+            </div>
+            <div class="metric-body">
+              <div id="gpu-temp" class="metric-value tabular">--°C</div>
+              <div id="gpu-power" class="metric-meta tabular">Draw: -- W</div>
+            </div>
+            <div class="meter"><div id="gpu-bar" class="meter-fill"></div></div>
+            <div id="gpu-foot" class="card-foot tabular">Warn 83°C · Crit 88°C</div>
+          </article>
+
+          <!-- CPU Card -->
+          <article class="glass card focusable metric-card" id="card-cpu">
+            <div class="card-head">
+              <div class="card-label">
+                <svg viewBox="0 0 24 24" class="icon-metric"><path d="M9 3v2H7a2 2 0 00-2 2v2H3v2h2v2H3v2h2v2a2 2 0 002 2h2v2h2v-2h2v2h2v-2h2a2 2 0 002-2v-2h2v-2h-2v-2h2V9h-2V7a2 2 0 00-2-2h-2V3h-2v2h-2V3H9zm-1 5h8v8H8V8z"/></svg>
+                <span>CPU · Processor</span>
+              </div>
+              <span id="cpu-badge" class="badge badge-nominal">LOW LOAD</span>
+            </div>
+            <div class="metric-body">
+              <div id="cpu-pct" class="metric-value tabular">--%</div>
+              <div id="cpu-temp" class="metric-meta tabular">Temp: N/A</div>
+            </div>
+            <div class="meter"><div id="cpu-bar" class="meter-fill"></div></div>
+            <div id="cpu-foot" class="card-foot tabular">Warn 88°C · Crit 95°C</div>
+          </article>
+
+          <!-- RAM Card -->
+          <article class="glass card focusable metric-card" id="card-ram">
+            <div class="card-head">
+              <div class="card-label">
+                <svg viewBox="0 0 24 24" class="icon-metric"><path d="M2 7h20v10H2V7zm2 2v6h2V9H4zm4 0v6h2V9H8zm4 0v6h2V9h-2zm4 0v6h2V9h-2zm3 10v2h-2v-2h2zm-4 0v2h-2v-2h2zm-4 0v2H9v-2h2zm-4 0v2H5v-2h2z"/></svg>
+                <span>Memory · RAM</span>
+              </div>
+              <span id="ram-badge" class="badge badge-nominal">HEALTHY</span>
+            </div>
+            <div class="metric-body">
+              <div id="ram-pct" class="metric-value tabular">--%</div>
+              <div id="ram-gb" class="metric-meta tabular">-- / -- GB</div>
+            </div>
+            <div class="meter"><div id="ram-bar" class="meter-fill"></div></div>
+            <div class="card-foot">Physical system memory</div>
+          </article>
+
+          <!-- Battery Card -->
+          <article class="glass card focusable metric-card" id="card-bat">
+            <div class="card-head">
+              <div class="card-label">
+                <svg id="bat-icon-svg" viewBox="0 0 28 16" class="icon-bat">
+                  <rect x="1" y="2" width="22" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                  <rect x="24" y="5.5" width="2.8" height="5" rx="1" fill="currentColor"/>
+                  <rect id="bat-icon-fill" x="3.2" y="4.2" width="12" height="7.6" rx="1.2" fill="currentColor"/>
+                </svg>
+                <span>Battery · BTY-M492</span>
+              </div>
+              <span id="bat-badge" class="badge badge-ok">AC LINE</span>
+            </div>
+            <div class="metric-body">
+              <div id="bat-pct" class="metric-value tabular">--%</div>
+              <div id="bat-state" class="metric-meta">Plugged In</div>
+            </div>
+            <div class="meter"><div id="bat-bar" class="meter-fill"></div></div>
+            <div id="bat-foot" class="card-foot tabular">Adaptive polling active</div>
+          </article>
+        </div>
+
+        <!-- Performance Preset & Animated Cooler Boost Dock -->
+        <section class="glass card focusable preset-dock" id="panel-presets">
+          <div class="preset-info">
+            <div class="section-title">Performance Preset</div>
+            <div id="preset-desc" class="section-sub">CPU max & boost policy (powercfg) + EC Shift/Fan</div>
+          </div>
+
+          <div class="preset-buttons" role="group" aria-label="Performance presets">
+            <button class="mode-btn" data-preset="silent">
+              <svg viewBox="0 0 24 24" class="icon-mode"><path d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z"/></svg>
+              <span>Silent</span>
+            </button>
+            <button class="mode-btn active" data-preset="balanced">
+              <svg viewBox="0 0 24 24" class="icon-mode"><path d="M3 12h4l3-7 4 14 3-7h4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Balanced</span>
+            </button>
+            <button class="mode-btn" data-preset="performance">
+              <svg viewBox="0 0 24 24" class="icon-mode"><path d="M13 2L4 14h6l-1 8 10-12h-6l0-8z"/></svg>
+              <span>Performance</span>
+            </button>
+          </div>
+
+          <button id="btn-cooler-boost" class="boost-btn" aria-pressed="false">
+            <svg id="fan-turbine" viewBox="0 0 48 48" class="fan-svg spin-auto">
+              <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-opacity="0.28" stroke-width="2"/>
+              <g class="fan-blades" fill="currentColor">
+                <path d="M24 22 C24 12, 32 7, 36 12 C34 18, 29 21, 24 22 Z"/>
+                <path d="M26 24 C36 24, 41 32, 36 36 C30 34, 27 29, 26 24 Z"/>
+                <path d="M24 26 C24 36, 16 41, 12 36 C14 30, 19 27, 24 26 Z"/>
+                <path d="M22 24 C12 24, 7 16, 12 12 C18 14, 21 19, 22 24 Z"/>
+                <path d="M23 22 C16 14, 17 6, 23 7 C25 12, 24 17, 23 22 Z" opacity="0.88"/>
+                <path d="M25 26 C32 34, 31 42, 25 41 C23 36, 24 31, 25 26 Z" opacity="0.88"/>
+              </g>
+              <circle cx="24" cy="24" r="5" fill="#101218" stroke="currentColor" stroke-width="2"/>
+              <circle cx="24" cy="24" r="2" fill="currentColor"/>
+            </svg>
+            <div class="boost-text">
+              <span class="boost-title">COOLER BOOST</span>
+              <span id="boost-state" class="boost-state">OFF</span>
+            </div>
+          </button>
+        </section>
+
+        <!-- 2-Column Hardware Controls & Thresholds -->
+        <div class="controls-grid">
+          <section class="glass card focusable" id="panel-hw">
+            <div class="card-head">
+              <div class="section-title">EC Hardware & Fan Controls</div>
+              <span id="hw-badge" class="badge badge-warn">ADMIN REQ</span>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label">Battery Charge Limit (BTY-M492 · 0xD7)</label>
+              <div class="seg-row" id="battery-limit-group">
+                <button class="cap-btn active" data-limit="60">
+                  <svg viewBox="0 0 28 16" class="icon-bat-sm">
+                    <rect x="1" y="2" width="22" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                    <rect x="24" y="5.5" width="2.5" height="5" rx="0.8" fill="currentColor"/>
+                    <rect x="3.2" y="4.2" width="10.5" height="7.6" rx="1" fill="currentColor"/>
+                  </svg>
+                  <span>60%</span>
+                </button>
+                <button class="cap-btn" data-limit="80">
+                  <svg viewBox="0 0 28 16" class="icon-bat-sm">
+                    <rect x="1" y="2" width="22" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                    <rect x="24" y="5.5" width="2.5" height="5" rx="0.8" fill="currentColor"/>
+                    <rect x="3.2" y="4.2" width="14" height="7.6" rx="1" fill="currentColor"/>
+                  </svg>
+                  <span>80%</span>
+                </button>
+                <button class="cap-btn" data-limit="100">
+                  <svg viewBox="0 0 28 16" class="icon-bat-sm">
+                    <rect x="1" y="2" width="22" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                    <rect x="24" y="5.5" width="2.5" height="5" rx="0.8" fill="currentColor"/>
+                    <rect x="3.2" y="4.2" width="17.6" height="7.6" rx="1" fill="currentColor"/>
+                  </svg>
+                  <span>100%</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label">Fan Mode (EC 0xD4)</label>
+              <div class="seg-row" id="fan-mode-group">
+                <button class="seg-btn active" data-fan="auto">Auto</button>
+                <button class="seg-btn" data-fan="silent">Silent</button>
+                <button class="seg-btn" data-fan="performance">Performance</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="power-plan-select">Windows Power Plan (powercfg)</label>
+              <select id="power-plan-select" class="glass-select"></select>
+            </div>
+
+            <div id="ec-backend-note" class="card-foot">Backend: Checking standalone EC...</div>
+          </section>
+
+          <section class="glass card focusable" id="panel-thresholds">
+            <div class="card-head">
+              <div class="section-title">Thermal Alert Thresholds</div>
+              <label class="motion-toggle" title="Disable glass blur transitions & fan spin">
+                <input type="checkbox" id="chk-reduce-motion" />
+                <span>Reduce Motion</span>
+              </label>
+            </div>
+
+            <div class="thr-grid">
+              <div class="field">
+                <label for="thr-cpu-warn">CPU Warn (°C)</label>
+                <input id="thr-cpu-warn" type="number" step="1" class="glass-input tabular" />
+              </div>
+              <div class="field">
+                <label for="thr-cpu-crit">CPU Crit (°C)</label>
+                <input id="thr-cpu-crit" type="number" step="1" class="glass-input tabular" />
+              </div>
+              <div class="field">
+                <label for="thr-gpu-warn">GPU Warn (°C)</label>
+                <input id="thr-gpu-warn" type="number" step="1" class="glass-input tabular" />
+              </div>
+              <div class="field">
+                <label for="thr-gpu-crit">GPU Crit (°C)</label>
+                <input id="thr-gpu-crit" type="number" step="1" class="glass-input tabular" />
+              </div>
+              <div class="field">
+                <label for="thr-cooldown">Cooldown (sec)</label>
+                <input id="thr-cooldown" type="number" step="5" class="glass-input tabular" />
+              </div>
+              <div class="field field-meta">
+                <span id="thr-meta" class="tabular">Hold: 6s · Reset Δ: 6°C</span>
+              </div>
+            </div>
+
+            <div class="thr-actions">
+              <button id="btn-save-thr" class="btn btn-accent">Save Thresholds</button>
+              <span id="thr-status" class="card-foot">Writes config/settings.json</span>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- LIVE LOGS VIEW -->
+      <section id="view-logs" class="view">
+        <div class="logs-grid">
+          <section class="glass card focusable log-card">
+            <div class="card-head">
+              <div class="section-title">Live Event & Alert Feed</div>
+              <div class="log-actions">
+                <button id="btn-refresh-logs" class="btn btn-subtle">Refresh</button>
+                <button id="btn-open-logs" class="btn btn-accent-ghost">Open Logs Folder</button>
+              </div>
+            </div>
+            <pre id="events-feed" class="log-pre tabular"></pre>
+          </section>
+
+          <section class="glass card focusable log-card">
+            <div class="card-head">
+              <div id="csv-title" class="section-title">Telemetry CSV Tail</div>
+            </div>
+            <pre id="csv-tail" class="log-pre log-pre-accent tabular"></pre>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer bar -->
+    <footer class="footer">
+      <div id="footer-status" class="footer-text">CONTROL ROOM v0.3 · WebView2 Frosted Glass · Zero-Telemetry</div>
+      <button id="btn-quit" class="btn-quit">Quit App</button>
+    </footer>
+  </div>
+
+  <!-- Non-blocking floating toast -->
+  <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

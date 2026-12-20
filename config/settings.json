@@ -1,0 +1,29 @@
+{
+  "app_name": "CONTROL ROOM",
+  "expected_board_match": "MS-1585",
+  "msi_board_prefixes": [
+    "MS-"
+  ],
+  "poll_interval_ac_sec": 2.5,
+  "poll_interval_battery_sec": 8.0,
+  "poll_interval_tray_sec": 10.0,
+  "thermal_alerts": {
+    "cpu_warn_c": 88.0,
+    "cpu_crit_c": 95.0,
+    "gpu_warn_c": 83.0,
+    "gpu_crit_c": 88.0,
+    "reset_delta_c": 6.0,
+    "hold_seconds": 6.0,
+    "cooldown_seconds": 120.0
+  },
+  "logging": {
+    "enabled": true,
+    "csv_path": "logs/telemetry.csv",
+    "max_bytes": 2097152
+  },
+  "ui": {
+    "transitions_enabled": true
+  },
+  "dry_run_ec": false,
+  "enable_optional_direct_ec": false
+}
