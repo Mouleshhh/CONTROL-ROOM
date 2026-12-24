@@ -99,7 +99,9 @@ def main(argv: list[str] | None = None) -> int:
         adapter = create_adapter(config, system_info=sys_info, dry_run=force_dry_run)
         caps = adapter.get_capabilities()
         ec_state = adapter.read_state()
-        collector = SensorCollector()
+        collector = SensorCollector(
+            ec_temp_reader=getattr(adapter, "read_cpu_temp", None)
+        )
         try:
             snapshot = collector.collect(cpu_sample_interval=0.2)
             payload = {
@@ -111,6 +113,7 @@ def main(argv: list[str] | None = None) -> int:
                 "board_id": caps.board_id,
                 "capabilities": caps.to_dict(),
                 "ec_status": adapter.get_backend_status(),
+                "cpu_temp_diagnostics": collector.get_diagnostics(),
                 "battery_limit_percent": ec_state.battery_limit_percent,
                 "cooler_boost_enabled": ec_state.cooler_boost_enabled,
                 "fan_mode": ec_state.fan_mode,

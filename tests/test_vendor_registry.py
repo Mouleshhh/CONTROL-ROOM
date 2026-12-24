@@ -110,3 +110,47 @@ def test_csv_logger_rotates_when_exceeding_max_bytes(tmp_path: Path) -> None:
     assert csv_file.exists()
     assert backup.exists()
     assert backup.stat().st_size >= 1024
+
+
+def test_sensor_collector_uses_ec_temp_reader_and_reports_source() -> None:
+    from src.telemetry.sensors import SensorCollector
+
+    collector = SensorCollector(ec_temp_reader=lambda: 58.0)
+    try:
+        # Force LHM backoff so we test the EC temp reader deterministically without PowerShell.
+        collector._lhm_next_probe_ts = float("inf")
+        temp = collector._read_cpu_temp()
+        assert temp == 58.0
+        assert collector.get_diagnostics()["cpu_temp_source"] == "EC 0x68"
+    finally:
+        collector.close()
+
+
+def test_msi_adapter_reports_direct_ec_disabled_hint(tmp_path: Path) -> None:
+    from src.ec.vendors.msi_adapter import MSIControlAdapter
+
+    adapter = MSIControlAdapter(
+        dry_run=False,
+        expected_board_match="MS-1585",
+        board_id="MS-1585",
+        enable_optional_direct_ec=False,
+        probe_hardware=False,
+    )
+    adapter._admin = True
+    # Simulate BIOS without MSI_ACPI so diagnostic hint is verified deterministically.
+    adapter._run_ps_json = lambda *_a, **_kw: ({"found": False}, None)  # type: ignore[method-assign]
+    adapter._probe_backend()
+    status = adapter.get_backend_status()
+    assert status["backend"] == "Read-Only (Direct EC Disabled)"
+    assert status["direct_ec_enabled"] is False
+    assert "enable_optional_direct_ec" in (status["diagnostic_hint"] or "")
+
+
+def test_pe_architecture_check_rejects_invalid_and_detects_x64() -> None:
+    from pathlib import Path
+    from src.ec.direct_ec import _check_pe_architecture
+
+    dll = Path(r"C:\GAMES\CONTROL ROOM\drivers\InpOutx64.dll")
+    if dll.exists():
+        assert _check_pe_architecture(dll) == "x64"
+    assert _check_pe_architecture(Path(r"C:\GAMES\CONTROL ROOM\config\settings.json")) == "invalid-pe"

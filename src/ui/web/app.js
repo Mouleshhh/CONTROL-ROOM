@@ -103,6 +103,13 @@
     document.querySelectorAll(".seg-btn[data-fan]").forEach((b) => { b.disabled = !supportsFan; });
     $("btn-cooler-boost").disabled = !supportsBoost;
 
+    const live = Boolean(s.ec && s.ec.live_ec_writes);
+    const elevated = Boolean(s.ec && s.ec.is_admin);
+    const dryRun = Boolean(s.ec && s.ec.dry_run);
+    const blocked = Boolean(s.ec && s.ec.driver_blocked);
+    const directEcEnabled = Boolean(s.ec && s.ec.direct_ec_enabled);
+    const isMsi = Boolean(s.is_ms1585 || vendorLabel === "MSI");
+
     const hwBadge = $("hw-badge");
     if (caps.live_ec_writes) {
       hwBadge.className = "badge badge-ok";
@@ -110,27 +117,41 @@
     } else if (supportsBat || supportsFan || supportsBoost) {
       hwBadge.className = "badge badge-warn";
       hwBadge.textContent = caps.dry_run ? "DRY-RUN" : "READY";
+    } else if (blocked) {
+      hwBadge.className = "badge badge-crit";
+      hwBadge.textContent = "Driver Blocked";
+    } else if (isMsi && elevated && !directEcEnabled) {
+      hwBadge.className = "badge badge-warn";
+      hwBadge.textContent = "Direct EC Disabled";
+    } else if (isMsi && elevated) {
+      hwBadge.className = "badge badge-warn";
+      hwBadge.textContent = "Missing InpOutx64.dll";
+    } else if (isMsi && !elevated) {
+      hwBadge.className = "badge badge-warn";
+      hwBadge.textContent = "Admin Required";
     } else {
       hwBadge.className = "badge badge-warn";
       hwBadge.textContent = "Not supported on this chassis";
     }
 
     // Mode pill + admin button (hide button once elevated, live, or dry-run)
-    const live = Boolean(s.ec && s.ec.live_ec_writes);
-    const elevated = Boolean(s.ec && s.ec.is_admin);
-    const dryRun = Boolean(s.ec && s.ec.dry_run);
-    const blocked = Boolean(s.ec && s.ec.driver_blocked);
     const modePill = $("mode-pill");
     modePill.className = `pill ${live ? "pill-ok" : "pill-warn"}`;
     $("mode-pill-text").textContent = live
       ? "LIVE HARDWARE"
-      : (blocked ? "DRIVER BLOCKED" : (elevated ? "ADMIN · NO EC DLL" : "READ-ONLY"));
+      : (blocked
+          ? "DRIVER BLOCKED"
+          : (elevated
+              ? (isMsi && !directEcEnabled ? "EC DISABLED" : (isMsi ? "ADMIN · NO EC DLL" : "READ-ONLY"))
+              : "READ-ONLY"));
     $("btn-admin").classList.toggle("hidden", live || elevated || dryRun);
 
     const fw = s.ec && s.ec.firmware ? ` · FW ${s.ec.firmware}` : "";
     const drv = s.ec && s.ec.direct_ec_driver ? ` (${s.ec.direct_ec_driver})` : "";
     const backendLabel = caps.backend_name || (s.ec ? s.ec.backend : "Universal (powercfg)");
-    $("ec-backend-note").textContent = `Backend: ${backendLabel}${drv}${fw}`;
+    const hintSuffix = !live && s.ec && s.ec.diagnostic_hint ? ` — see Live Logs for fix` : "";
+    $("ec-backend-note").textContent = `Backend: ${backendLabel}${drv}${fw}${hintSuffix}`;
+    $("ec-backend-note").title = (s.ec && (s.ec.last_error || s.ec.diagnostic_hint)) || "";
     $("footer-status").textContent = `CONTROL ROOM v${s.version} · ${vendorLabel} · ${backendLabel}`;
 
     // AC/Battery pill
@@ -170,11 +191,25 @@
     // CPU
     const cPct = snap.cpu_percent || 0;
     const cTemp = snap.cpu_temp_c;
+    const cSrc = snap.cpu_temp_source || "";
+    const cErr = snap.cpu_temp_error || "No sensor provider active";
     $("cpu-pct").textContent = `${cPct.toFixed(1)}%`;
-    $("cpu-temp").textContent = cTemp != null ? `Temp: ${cTemp.toFixed(1)}°C` : "Temp: N/A (No Driver)";
+    $("cpu-temp").textContent = cTemp != null ? `Temp: ${cTemp.toFixed(1)}°C` : "Temp: N/A";
+    $("cpu-temp").title = cTemp != null ? `Source: ${cSrc}` : cErr;
     $("cpu-bar").style.width = `${Math.max(0, Math.min(100, cPct))}%`;
-    setBadge($("cpu-badge"), cPct > 40 ? "ACTIVE" : "LOW LOAD", "nominal");
-    $("cpu-foot").textContent = `Warn ${thr.cpu_warn_c}°C · Crit ${thr.cpu_crit_c}°C`;
+    if (cTemp != null && cTemp >= thr.cpu_crit_c) {
+      setBadge($("cpu-badge"), "CRIT", "crit");
+      $("cpu-bar").style.background = "var(--crit)";
+    } else if (cTemp != null && cTemp >= thr.cpu_warn_c) {
+      setBadge($("cpu-badge"), "WARN", "warn");
+      $("cpu-bar").style.background = "var(--warn)";
+    } else {
+      setBadge($("cpu-badge"), cPct > 40 ? "ACTIVE" : "LOW LOAD", "nominal");
+      $("cpu-bar").style.background = "";
+    }
+    $("cpu-foot").textContent = cSrc
+      ? `Warn ${thr.cpu_warn_c}°C · Crit ${thr.cpu_crit_c}°C · ${cSrc}`
+      : `Warn ${thr.cpu_warn_c}°C · Crit ${thr.cpu_crit_c}°C`;
 
     // RAM
     const rPct = snap.ram_percent || 0;

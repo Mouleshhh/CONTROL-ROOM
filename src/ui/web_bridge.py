@@ -174,7 +174,9 @@ class ControlRoomWebApp:
             system_info=self._sys_info,
             dry_run=force_dry_run,
         )
-        self.collector = SensorCollector()
+        self.collector = SensorCollector(
+            ec_temp_reader=getattr(self.ec_adapter, "read_cpu_temp", None)
+        )
         self.csv_logger = TelemetryCSVLogger(
             config.logging.csv_path,
             config.logging.enabled,
@@ -210,9 +212,20 @@ class ControlRoomWebApp:
         self.logo_data_uri = _encode_logo_data_uri()
 
         caps = self.ec_adapter.get_capabilities()
+        ec_diag = self.ec_adapter.get_backend_status()
         self._record_event(
             f"CONTROL ROOM v1.0.0 ready — {caps.vendor} · {caps.board_id} · {caps.backend_name}"
         )
+        if not ec_diag.get("live_ec_writes"):
+            if ec_diag.get("last_error"):
+                self._record_event(f"EC DIAG: {ec_diag['last_error']}")
+            if ec_diag.get("diagnostic_hint"):
+                self._record_event(f"EC FIX: {ec_diag['diagnostic_hint']}")
+        temp_diag = self.collector.get_diagnostics()
+        if temp_diag.get("cpu_temp_source"):
+            self._record_event(f"CPU temp source: {temp_diag['cpu_temp_source']}")
+        elif temp_diag.get("cpu_temp_error"):
+            self._record_event(f"CPU temp DIAG: {temp_diag['cpu_temp_error']}")
 
         self.tray = TrayController(
             config=config,
@@ -288,6 +301,7 @@ class ControlRoomWebApp:
     def build_state_payload(self) -> dict[str, Any]:
         t = self.config.thermal_alerts
         caps = self.ec_adapter.get_capabilities()
+        temp_diag = self.collector.get_diagnostics()
         with self._lock:
             snap = self._snapshot
             ram_used = round(self._ram_total_gb * (snap.ram_percent / 100.0), 1)
@@ -306,6 +320,8 @@ class ControlRoomWebApp:
                     **snap.to_dict(),
                     "ram_used_gb": ram_used,
                     "ram_total_gb": self._ram_total_gb,
+                    "cpu_temp_source": temp_diag.get("cpu_temp_source"),
+                    "cpu_temp_error": temp_diag.get("cpu_temp_error"),
                 },
                 "alert_level": self.watcher.current_level(),
                 "snoozed": self.watcher.is_snoozed(),
@@ -354,6 +370,11 @@ class ControlRoomWebApp:
         self._record_event(f"{msg}{ec_suffix}")
         return {"ok": ok, "message": f"{msg}{ec_suffix}", "preset": self._active_preset}
 
+    def _ec_failure_message(self, control_label: str) -> str:
+        status = self.ec_adapter.get_backend_status()
+        err = status.get("last_error") or status.get("backend") or "EC backend unavailable."
+        return f"{control_label} unavailable: {err}"
+
     def action_set_cooler_boost(self, enabled: bool) -> dict[str, Any]:
         state_lbl = "ON" if enabled else "OFF"
         ok = self.ec_adapter.set_cooler_boost(enabled)
@@ -364,7 +385,7 @@ class ControlRoomWebApp:
             msg = f"{tag}Cooler Boost {state_lbl}"
             self._record_event(msg)
             return {"ok": True, "message": msg, "cooler_boost": enabled}
-        msg = "Admin elevation required for Cooler Boost (EC 0x98)."
+        msg = self._ec_failure_message("Cooler Boost (0x98)")
         self._record_event(msg)
         return {"ok": False, "message": msg, "cooler_boost": self._cooler_boost}
 
@@ -377,7 +398,7 @@ class ControlRoomWebApp:
             msg = f"{tag}Battery limit set to {pct}%"
             self._record_event(msg)
             return {"ok": True, "message": msg, "battery_limit": pct}
-        msg = "Admin elevation required for Battery Limit (EC 0xD7)."
+        msg = self._ec_failure_message("Battery Limit (0xD7)")
         self._record_event(msg)
         return {"ok": False, "message": msg, "battery_limit": self._battery_limit_pct}
 
@@ -391,7 +412,7 @@ class ControlRoomWebApp:
             msg = f"{tag}Fan mode set to {normalized.title()}"
             self._record_event(msg)
             return {"ok": True, "message": msg, "fan_mode": normalized}
-        msg = "Admin elevation required for Fan Mode (EC 0xD4)."
+        msg = self._ec_failure_message("Fan Mode (0xD4)")
         self._record_event(msg)
         return {"ok": False, "message": msg, "fan_mode": self._fan_mode}
 

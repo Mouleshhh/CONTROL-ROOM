@@ -1,7 +1,8 @@
 """MSI laptop hardware adapter (MS-1585 & configurable MSI board prefixes).
 
 Primary backend: signed Windows firmware ACPI-WMI (`root\\WMI` -> `MSI_ACPI`).
-Optional local Direct EC DLL bridge is strictly OFF by default in public builds.
+Optional fallback: local Direct EC bridge (`drivers\\InpOutx64.dll`), enabled only
+when `enable_optional_direct_ec: true` in `config/settings.json`.
 """
 
 from __future__ import annotations
@@ -25,6 +26,8 @@ logger = logging.getLogger(__name__)
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 # Verified MS-1585 (MSI G2) EC register map
+REG_CPU_TEMP = 0x68
+REG_GPU_TEMP = 0x80
 REG_BATTERY_LIMIT = 0xD7
 REG_COOLER_BOOST = 0x98
 REG_FAN_MODE = 0xD4
@@ -48,10 +51,13 @@ FAN_MODE_REVERSE: dict[int, str] = {
 }
 
 SHIFT_MODE_VALUES: dict[str, int] = {
+    "auto": 0xC1,
     "performance": 0xC0,
     "balanced": 0xC1,
     "silent": 0xC2,
 }
+
+INPOUT_DOWNLOAD_URL = "https://www.highrez.co.uk/downloads/inpout32/default.htm"
 
 
 def matches_msi_board(
@@ -69,7 +75,7 @@ def matches_msi_board(
 
 
 class MSIControlAdapter(BaseVendorAdapter):
-    """MSI EC controller preferring signed Native MSI_ACPI with safe capability degradation."""
+    """MSI EC controller preferring signed Native MSI_ACPI with optional Direct EC bridge."""
 
     def __init__(
         self,
@@ -91,6 +97,7 @@ class MSIControlAdapter(BaseVendorAdapter):
         self._direct_ec: Any = None
         self._firmware_version: str | None = None
         self._last_error: str | None = None
+        self._diagnostic_hint: str | None = None
         self._driver_found = False
         self._driver_blocked = False
         self._driver_name: str | None = None
@@ -108,7 +115,7 @@ class MSIControlAdapter(BaseVendorAdapter):
         if probe_hardware:
             self._probe_backend()
 
-    def _run_ps_json(self, script: str, timeout_sec: float = 6.0) -> dict[str, Any]:
+    def _run_ps_json(self, script: str, timeout_sec: float = 6.0) -> tuple[dict[str, Any], str | None]:
         cmd = [
             "powershell",
             "-NoProfile",
@@ -127,18 +134,22 @@ class MSIControlAdapter(BaseVendorAdapter):
                 creationflags=CREATE_NO_WINDOW,
                 check=False,
             )
-            if res.returncode != 0 or not res.stdout.strip():
-                return {}
+            if res.returncode != 0:
+                err = (res.stderr or res.stdout or f"exit code {res.returncode}").strip()
+                return {}, err
+            if not res.stdout.strip():
+                return {}, None
             parsed = json.loads(res.stdout)
-            return parsed if isinstance(parsed, dict) else {}
+            return (parsed if isinstance(parsed, dict) else {}), None
         except (subprocess.SubprocessError, OSError, json.JSONDecodeError) as exc:
             logger.debug("MSI WMI query error: %s", exc)
-            return {}
+            return {}, str(exc)
 
     def _probe_backend(self) -> None:
         if not self._board_ok:
             self.backend_name = f"Read-Only (Board != {self.expected_board_match})"
             self.live_writes_enabled = False
+            self._last_error = f"Detected board '{self.board_id}' does not match '{self.expected_board_match}'."
             return
 
         if self.dry_run:
@@ -149,6 +160,7 @@ class MSIControlAdapter(BaseVendorAdapter):
         if not self._admin:
             self.backend_name = "Read-Only (Admin Required)"
             self.live_writes_enabled = False
+            self._last_error = "Administrator elevation required to probe MSI_ACPI / Direct EC."
             return
 
         # Priority 1: Signed native Windows firmware ACPI-WMI (root\WMI -> MSI_ACPI)
@@ -163,16 +175,25 @@ class MSIControlAdapter(BaseVendorAdapter):
             "if ($bytes) { $fw = ([System.Text.Encoding]::ASCII.GetString([byte[]]$bytes[2..29]) -replace '[\\x00\\s]+$','') }; "
             "@{ found = $true; fw = $fw } | ConvertTo-Json -Compress"
         )
-        data = self._run_ps_json(script)
+        data, wmi_err = self._run_ps_json(script)
         if data.get("found"):
             self._use_native_wmi = True
             self._firmware_version = str(data.get("fw") or "").strip() or None
             self.backend_name = "Native MSI_ACPI"
             self.live_writes_enabled = True
+            self._last_error = None
+            self._diagnostic_hint = None
             logger.info("MSI backend active: Native MSI_ACPI (FW: %s)", self._firmware_version or "unknown")
             return
 
-        # Priority 2 (OFF by default for public v1.0.0 builds): opt-in local Direct EC bridge
+        wmi_reason = (
+            f"MSI_ACPI probe error: {wmi_err}"
+            if wmi_err
+            else "MSI_ACPI class is not exposed in root\\WMI on this BIOS."
+        )
+        logger.info("%s", wmi_reason)
+
+        # Priority 2: Opt-in local Direct EC bridge (C:\GAMES\CONTROL ROOM\drivers\InpOutx64.dll)
         if self.enable_optional_direct_ec:
             from src.ec.direct_ec import DirectECBridge
 
@@ -181,21 +202,35 @@ class MSIControlAdapter(BaseVendorAdapter):
                 self._direct_ec = bridge
                 self._driver_found = True
                 self._driver_name = bridge.library_name
-                self.backend_name = "Direct EC (Optional Local DLL)"
+                self.backend_name = "Direct EC (Standalone)"
                 self.live_writes_enabled = True
+                self._last_error = None
+                self._diagnostic_hint = None
+                logger.info("MSI backend active: Direct EC (Standalone) via %s", bridge.library_name)
                 return
+
             self._driver_found = bridge.driver_found
             self._driver_blocked = bridge.blocked_by_security
             self._driver_name = bridge.library_name
-            self._last_error = bridge.last_error
+            self._last_error = f"{wmi_reason} | {bridge.last_error}"
+            self._diagnostic_hint = bridge.diagnostic_hint
             if bridge.driver_found and bridge.blocked_by_security:
                 self.backend_name = "Read-Only (Driver Blocked by HVCI/Defender)"
-                self.live_writes_enabled = False
-                return
+            else:
+                self.backend_name = "Read-Only (No EC DLL in drivers/)"
+            self.live_writes_enabled = False
+            return
 
-        self.backend_name = "Read-Only (No Native MSI_ACPI)"
+        self.backend_name = "Read-Only (Direct EC Disabled)"
         self.live_writes_enabled = False
-        self._last_error = "Signed MSI_ACPI WMI interface not exposed on this BIOS."
+        self._last_error = (
+            f"{wmi_reason} Optional Direct EC bridge is disabled "
+            "(config/settings.json -> enable_optional_direct_ec: false)."
+        )
+        self._diagnostic_hint = (
+            f"To enable MS-1585 EC control, set \"enable_optional_direct_ec\": true in config/settings.json "
+            f"and place official x64 InpOutx64.dll ({INPOUT_DOWNLOAD_URL}) in drivers\\InpOutx64.dll."
+        )
 
     def get_capabilities(self) -> HardwareCapabilities:
         ec_ready = bool(self._board_ok and (self.live_writes_enabled or self.dry_run))
@@ -203,12 +238,12 @@ class MSIControlAdapter(BaseVendorAdapter):
             "Native MSI_ACPI active."
             if self._use_native_wmi
             else (
-                "Direct EC optional DLL active."
+                f"Direct EC active via {self._driver_name}."
                 if self._direct_ec is not None
                 else (
                     "Dry-run preview mode."
                     if self.dry_run
-                    else "MSI_ACPI not exposed on this BIOS; powercfg presets & telemetry active."
+                    else (self._last_error or "EC bridge offline; powercfg presets & telemetry active.")
                 )
             )
         )
@@ -235,11 +270,13 @@ class MSIControlAdapter(BaseVendorAdapter):
             "is_admin": self._admin,
             "live_ec_writes": self.live_writes_enabled,
             "dry_run": self.dry_run,
+            "direct_ec_enabled": self.enable_optional_direct_ec,
             "firmware": self._firmware_version,
             "direct_ec_driver": self._driver_name,
             "driver_found": self._driver_found,
             "driver_blocked": self._driver_blocked,
             "last_error": self._last_error,
+            "diagnostic_hint": self._diagnostic_hint,
             "is_ms1585": self.expected_board_match.upper() in self.board_id.upper(),
         }
 
@@ -254,8 +291,10 @@ class MSIControlAdapter(BaseVendorAdapter):
             "$rb = [byte[]]$out.Data.Bytes; "
             "@{ ok = ($rb[0] -ne 0); val = [int]$rb[1] } | ConvertTo-Json -Compress"
         )
-        data = self._run_ps_json(script)
-        if not data or not data.get("ok"):
+        data, err = self._run_ps_json(script)
+        if err or not data or not data.get("ok"):
+            if err:
+                logger.warning("MSI_ACPI Get_Data(0x%02X) failed: %s", reg_addr, err)
             return None
         val = data.get("val")
         return int(val) if isinstance(val, int) else None
@@ -272,7 +311,10 @@ class MSIControlAdapter(BaseVendorAdapter):
             "$rb = [byte[]]$out.Data.Bytes; "
             "@{ ok = ($rb[0] -ne 0) } | ConvertTo-Json -Compress"
         )
-        data = self._run_ps_json(script)
+        data, err = self._run_ps_json(script)
+        if err:
+            logger.warning("MSI_ACPI Set_Data(0x%02X, 0x%02X) failed: %s", reg_addr, value, err)
+            return False
         return bool(data.get("ok"))
 
     def _read_byte(self, reg_addr: int) -> int | None:
@@ -284,10 +326,25 @@ class MSIControlAdapter(BaseVendorAdapter):
 
     def _write_byte(self, reg_addr: int, value: int) -> bool:
         if self._use_native_wmi:
-            return self._wmi_set_byte(reg_addr, value)
-        if self._direct_ec is not None and self._direct_ec.available:
-            return self._direct_ec.write_byte(reg_addr, value)
-        return False
+            ok = self._wmi_set_byte(reg_addr, value)
+        elif self._direct_ec is not None and self._direct_ec.available:
+            ok = self._direct_ec.write_byte(reg_addr, value)
+        else:
+            return False
+        if ok:
+            logger.info("MSI EC write OK: 0x%02X <- 0x%02X via %s", reg_addr, value, self.backend_name)
+        else:
+            logger.warning("MSI EC write FAILED: 0x%02X <- 0x%02X via %s", reg_addr, value, self.backend_name)
+        return ok
+
+    def read_cpu_temp(self) -> float | None:
+        """Read CPU temperature from MSI G2 EC register 0x68 when Direct EC is active."""
+        if not self.live_writes_enabled or self._direct_ec is None or not self._direct_ec.available:
+            return None
+        raw = self._read_byte(REG_CPU_TEMP)
+        if raw is not None and 15 <= raw <= 115:
+            return float(raw)
+        return None
 
     def _guard_write(self, action: str) -> bool:
         if not self._board_ok:
@@ -297,6 +354,7 @@ class MSIControlAdapter(BaseVendorAdapter):
             logger.info("[DRY-RUN MSI] %s (no hardware write).", action)
             return True
         if not self._admin or not self.live_writes_enabled:
+            logger.warning("Blocked MSI EC action '%s': %s", action, self._last_error or self.backend_name)
             return False
         return True
 
